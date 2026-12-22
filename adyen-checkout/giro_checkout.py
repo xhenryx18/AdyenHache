@@ -86,7 +86,7 @@ PROFILE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "giro_da
 DEFAULT_PRODUCT = "https://www.giro.com/product/bbn-dayblazer-front-spare-hbar-mount/BB-7105046.html"
 
 # Extensión Chrome "Dot Bypasser"
-EXTENSION_PATH = r"C:\Users\hache\OneDrive\Desktop\ScriptsPy\dot-bypasser-4.6.6-chrome (1)"
+EXTENSION_PATH = os.environ.get("ADYEN_EXTENSION_PATH") or r"C:\Users\hache\OneDrive\Desktop\ScriptsPy\dot-bypasser-4.6.6-chrome (1)"
 
 # Direcciones verificadas
 VERIFIED_ADDRESSES = [
