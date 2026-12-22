@@ -210,8 +210,9 @@ def crear_cuenta_marshall(s=None):
         
         emails = r2.json().get('list', [])
         for email in emails:
-            subj = email.get('mail_subject', '')
-            if 'marshall' in subj.lower() and 'verify' in subj.lower():
+            subj = (email.get('mail_subject') or '')
+            frm = (email.get('mail_from') or '')
+            if 'marshall' in (subj + ' ' + frm).lower():
                 # Extraer el link de activación del email
                 email_id = email.get('mail_id')
                 r3 = _gm_session.get(
@@ -1060,14 +1061,25 @@ def main():
     global _current_email, _current_password
     
     print(_c("  ADYEN CCN CHARGED", f"{BOLD}{GREEN}"))
-    
+
+    # Sesion HTTP (con proxy si corresponde) ANTES de crear la cuenta
+    s = requests.Session()
+    s.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                      "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "gzip, deflate, br"})
+    s.cookies.set("locale_path", "/us/en", domain=".marshall.com")
+
+    px = _proxy_env()
+    if px:
+        s.proxies = _session_proxies(px)
+        print(f"  [INFO] Proxy: ON")
+
     # Intentar cargar cuenta guardada desde archivo
     if not _current_email:
         if not cargar_cuenta_guardada():
             # No hay cuenta guardada válida, crear una nueva (hasta 3 intentos)
             for intento in range(1, 4):
                 obtener_email_guerrilla()
-                if crear_cuenta_marshall():
+                if crear_cuenta_marshall(s):
                     break
                 print(f"  [WARN] No se pudo crear/verificar la cuenta (intento {intento}/3)")
                 _current_email = None
@@ -1091,16 +1103,6 @@ def main():
         "cvv": parts[3]
     }
     print(f"\n  CC: {cc['num'][:6]}****{cc['num'][-4:]} | Exp: {cc['exp_m']}/{cc['exp_y']} | CVV: {cc['cvv']}")
-
-    s = requests.Session()
-    s.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                      "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "gzip, deflate, br"})
-    s.cookies.set("locale_path", "/us/en", domain=".marshall.com")
-
-    px = _proxy_env()
-    if px:
-        s.proxies = _session_proxies(px)
-        print(f"  [INFO] Proxy: ON")
 
     # 1. Auth
     token, cid = do_auth(s)
