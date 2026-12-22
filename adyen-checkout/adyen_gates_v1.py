@@ -52,6 +52,40 @@ GATES = {
     "charged": "marshall_checkout_v1.py",
 }
 
+DOT_REPO_PATH = "dot-bypasser"
+DOT_FILES_FALLBACK = [
+    "assets/main-BfRmi4bI.css",
+    "background.js",
+    "chunks/BinHistory-BkK20Jsn.js",
+    "chunks/CustomGatewaysSetting-DtyIdNsH.js",
+    "chunks/Fingerprint-B6o_QrwF.js",
+    "chunks/fingerprint-BISHMTms.js",
+    "chunks/GatewaysSetting-LdjnR4ki.js",
+    "chunks/IconLockFilled-D34IX30O.js",
+    "chunks/IconPlus-BCf3F5WP.js",
+    "chunks/IconRestore-CxLl9i0n.js",
+    "chunks/main-2cPWhpKU.js",
+    "chunks/Modal-DPmHXnI-.js",
+    "chunks/offscreen-9e_-CNTo.js",
+    "chunks/Settings-BHLRXi9k.js",
+    "chunks/textEncoderDecoder-qZBrGp_z.js",
+    "chunks/TextInput.vue_vue_type_script_setup_true_lang-JVqCtrpg.js",
+    "chunks/Unofficial-6vbvPe-t.js",
+    "content-scripts/content.js",
+    "content-scripts/main.js",
+    "favicon.ico",
+    "hit.mp3",
+    "icons/1024.png",
+    "icons/128.png",
+    "icons/256.png",
+    "icons/512.png",
+    "manifest.json",
+    "offscreen.html",
+    "options.html",
+    "popup.html",
+    "settings.json",
+]
+
 RESULTS_DIR = os.path.join(HERE, "HacheAdyen")
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
@@ -90,6 +124,40 @@ def download_gates(dest_dir):
             f.write(r.content)
         paths[key] = dest
     return paths
+
+
+def _dot_file_list():
+    """Lista de archivos del Dot Bypasser: del arbol de GitHub, con fallback."""
+    try:
+        url = f"https://api.github.com/repos/{GITHUB_REPO}/git/trees/{GITHUB_BRANCH}?recursive=1"
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        tree = r.json().get("tree", [])
+        files = [x["path"][len(DOT_REPO_PATH) + 1:] for x in tree
+                 if x.get("type") == "blob" and x.get("path", "").startswith(DOT_REPO_PATH + "/")]
+        if files:
+            return files
+    except Exception:
+        pass
+    return list(DOT_FILES_FALLBACK)
+
+
+def download_extension(dest_dir):
+    """Descarga la carpeta del Dot Bypasser desde GitHub. Devuelve su ruta local."""
+    base_dest = os.path.join(dest_dir, DOT_REPO_PATH)
+    for rel in _dot_file_list():
+        url = f"{RAW_BASE}/{DOT_REPO_PATH}/{rel}"
+        try:
+            r = requests.get(url, timeout=30)
+            r.raise_for_status()
+        except Exception as e:
+            print(f"{RED}No se pudo descargar el Dot ({rel}): {e}{R}")
+            sys.exit(1)
+        out = os.path.join(base_dest, *rel.split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "wb") as f:
+            f.write(r.content)
+    return base_dest
 
 
 # ─── Entrada ────────────────────────────────────────────────────────────────
@@ -256,11 +324,13 @@ def save_result(path, card, status, detail):
         pass
 
 
-def run_card(card, gate, script, index, total, proxy=None):
+def run_card(card, gate, script, index, total, proxy=None, ext_path=None):
     t0 = time.time()
     env = os.environ.copy()
     if proxy:
         env["ADYEN_PROXY"] = proxy
+    if ext_path:
+        env["ADYEN_EXTENSION_PATH"] = ext_path
     try:
         proc = subprocess.run(
             [sys.executable, script, card],
@@ -304,6 +374,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="adyen_gates_") as tmp:
         scripts = download_gates(tmp)
         script = scripts[gate]
+        ext_path = download_extension(tmp)
 
         txt_path = None
         if len(sys.argv) > 2:
@@ -327,7 +398,7 @@ def main():
 
         results = []
         for i, card in enumerate(cards, 1):
-            r = run_card(card, gate, script, i, len(cards), proxy=proxy)
+            r = run_card(card, gate, script, i, len(cards), proxy=proxy, ext_path=ext_path)
             r["card"] = card
             results.append(r)
 
