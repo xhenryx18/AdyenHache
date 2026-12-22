@@ -66,7 +66,7 @@ ADYEN_KEY = "live_DDX7XMXVMRD65PRNG3JO6HBCMQK2YT2J"
 
 # Guerrilla Mail - generación de emails aleatorios
 GUERRILLA_DOMAINS = ["guerrillamail.com", "guerrillamailblock.com", "grr.la"]
-MAX_VERIFICATIONS_PER_ACCOUNT = 20
+MAX_VERIFICATIONS_PER_ACCOUNT = 10
 ACCOUNT_FILE = "marshall_account.json"
 
 # Variables globales
@@ -197,8 +197,8 @@ def crear_cuenta_marshall(s=None):
     # Esperar email de verificación
     print(f"  [INFO] Esperando email de verificación...")
     activate_link = None
-    for attempt in range(8):
-        time.sleep(2)
+    for attempt in range(10):
+        time.sleep(3)
         r2 = _gm_session.get(
             'https://api.guerrillamail.com/ajax.php',
             params={'f': 'check_email', 'seq': 0},
@@ -744,7 +744,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             
             # Navegar al checkout
             page.goto(BASE + "/us/en/checkout", wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(5000)
             
             # Eliminar banner de cookies
             try:
@@ -763,7 +763,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         });
                     }
                 """)
-                page.wait_for_timeout(400)
+                page.wait_for_timeout(1000)
             except:
                 pass
             
@@ -777,7 +777,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     if shipping_radio.count() > 0:
                         shipping_radio.first.check(force=True)
                     
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                     
                     # Hacer submit del formulario
                     page.evaluate("""
@@ -801,8 +801,8 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     
                     # Esperar a que la página cambie
                     try:
-                        page.wait_for_url("**/checkout**", timeout=8000)
-                        page.wait_for_timeout(1200)
+                        page.wait_for_url("**/checkout**", timeout=10000)
+                        page.wait_for_timeout(3000)
                     except:
                         pass
                     
@@ -811,7 +811,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     # Si seguimos en shippingMethods, intentar navegación directa
                     if "shippingMethods" in current_url:
                         page.goto(BASE + "/us/en/checkout?stage=payment", wait_until="domcontentloaded", timeout=30000)
-                        page.wait_for_timeout(2000)
+                        page.wait_for_timeout(5000)
                         current_url = page.url
                 
                 except:
@@ -820,11 +820,11 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             # Esperar a que cargue el formulario de payment
             if "stage=payment" not in current_url:
                 page.goto(BASE + "/us/en/checkout?stage=payment", wait_until="domcontentloaded", timeout=30000)
-                page.wait_for_timeout(2000)
+                page.wait_for_timeout(5000)
                 current_url = page.url
             
             try:
-                page.wait_for_selector('form#dwfrm_billing', timeout=10000)
+                page.wait_for_selector('form#dwfrm_billing', timeout=15000)
             except:
                 return {"success": False, "error": "Payment form not found", "url": page.url}
             
@@ -838,7 +838,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         }
                     }
                 """)
-                page.wait_for_timeout(700)
+                page.wait_for_timeout(2000)
                 
                 page.evaluate("""
                     () => {
@@ -852,18 +852,18 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         }
                     }
                 """)
-                page.wait_for_timeout(700)
+                page.wait_for_timeout(2000)
             except:
                 pass
             
             # Esperar a que los iframes de Adyen se carguen
             try:
-                page.wait_for_selector('iframe[title*="Iframe for secured"]', state="attached", timeout=10000)
-                page.wait_for_timeout(1200)
+                page.wait_for_selector('iframe[title*="Iframe for secured"]', state="attached", timeout=15000)
+                page.wait_for_timeout(3000)
             except:
                 adyen_iframes = page.query_selector_all('iframe[src*="adyen"]')
                 if len(adyen_iframes) > 0:
-                    page.wait_for_timeout(1200)
+                    page.wait_for_timeout(3000)
                 else:
                     return {"success": False, "error": "Adyen iframes not loaded", "url": page.url}
             
@@ -882,7 +882,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         overlays.forEach(o => o.remove());
                     }
                 """)
-                page.wait_for_timeout(250)
+                page.wait_for_timeout(500)
             except:
                 pass
             
@@ -893,7 +893,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     adyen_frames.append(frame)
             
             # Esperar un poco más para que todos los iframes se carguen
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(3000)
             
             # 1. Tipear número de tarjeta
             card_frame = None
@@ -909,9 +909,9 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             if card_frame:
                 try:
                     page.locator('[data-cse="encryptedCardNumber"]').click(force=True)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     page.keyboard.type(cc_number, delay=50)
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                 except:
                     pass
             
@@ -929,17 +929,17 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             if exp_frame:
                 try:
                     page.locator('[data-cse="encryptedExpiryDate"]').click(force=True)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     page.keyboard.type(exp_formatted, delay=50)
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                 except:
                     pass
             else:
                 try:
                     page.locator('[data-cse="encryptedExpiryDate"]').click(force=True)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     page.keyboard.type(exp_formatted, delay=50)
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                 except:
                     pass
             
@@ -967,7 +967,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             }
                         }
                     """, cc_cvv)
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                 except:
                     pass
             else:
@@ -983,7 +983,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             }}
                         }}
                     """, cc_cvv)
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
                 except:
                     pass
             
@@ -995,7 +995,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     pass
             
             # Esperar a que Adyen genere el adyenStateData real
-            page.wait_for_timeout(2500)
+            page.wait_for_timeout(5000)
             
             # Intentar hacer submit del formulario
             try:
@@ -1014,7 +1014,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                 pass
             
             # Esperar respuesta del servidor
-            page.wait_for_timeout(5000)
+            page.wait_for_timeout(10000)
             
             final_url = page.url
             
