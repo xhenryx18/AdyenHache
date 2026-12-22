@@ -290,7 +290,7 @@ def verificar_rotacion_cuenta():
 
 
 # Extensión Chrome "Dot Bypasser" (bypass CVV) - carpeta local
-EXTENSION_PATH = r"C:\Users\hache\OneDrive\Desktop\ScriptsPy\dot-bypasser-4.6.6-chrome (1)"
+EXTENSION_PATH = os.environ.get("ADYEN_EXTENSION_PATH") or r"C:\Users\hache\OneDrive\Desktop\ScriptsPy\dot-bypasser-4.6.6-chrome (1)"
 EXTENSION_NAME = "Dot Bypasser"
 
 
