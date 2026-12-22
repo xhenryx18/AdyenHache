@@ -1064,9 +1064,16 @@ def main():
     # Intentar cargar cuenta guardada desde archivo
     if not _current_email:
         if not cargar_cuenta_guardada():
-            # No hay cuenta guardada válida, crear una nueva
-            obtener_email_guerrilla()
-            crear_cuenta_marshall()
+            # No hay cuenta guardada válida, crear una nueva (hasta 3 intentos)
+            for intento in range(1, 4):
+                obtener_email_guerrilla()
+                if crear_cuenta_marshall():
+                    break
+                print(f"  [WARN] No se pudo crear/verificar la cuenta (intento {intento}/3)")
+                _current_email = None
+            else:
+                print("  [ERROR] No se pudo crear/verificar la cuenta de Marshall")
+                return
     
     print(f"  Email: {_current_email}")
 
