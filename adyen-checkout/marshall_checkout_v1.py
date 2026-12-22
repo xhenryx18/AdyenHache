@@ -67,7 +67,7 @@ ADYEN_KEY = "live_DDX7XMXVMRD65PRNG3JO6HBCMQK2YT2J"
 # Guerrilla Mail - generación de emails aleatorios
 GUERRILLA_DOMAINS = ["guerrillamail.com", "guerrillamailblock.com", "grr.la"]
 MAX_VERIFICATIONS_PER_ACCOUNT = 10
-ACCOUNT_FILE = "marshall_account.json"
+ACCOUNT_FILE = os.environ.get("ADYEN_ACCOUNT_FILE") or "account.json"
 
 # Variables globales
 _current_email = None
