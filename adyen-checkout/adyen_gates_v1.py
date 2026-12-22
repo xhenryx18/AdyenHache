@@ -45,7 +45,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GITHUB_REPO = "xhenryx18/AdyenHache"
 GITHUB_BRANCH = "main"
 GATES_DIR = "adyen-checkout"
-RAW_BASE = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{GITHUB_BRANCH}/{GATES_DIR}"
+RAW_REPO = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{GITHUB_BRANCH}"
+RAW_BASE = f"{RAW_REPO}/{GATES_DIR}"
 
 GATES = {
     "auth": "giro_checkout.py",
@@ -146,7 +147,7 @@ def download_extension(dest_dir):
     """Descarga la carpeta del Dot Bypasser desde GitHub. Devuelve su ruta local."""
     base_dest = os.path.join(dest_dir, DOT_REPO_PATH)
     for rel in _dot_file_list():
-        url = f"{RAW_BASE}/{DOT_REPO_PATH}/{rel}"
+        url = f"{RAW_REPO}/{DOT_REPO_PATH}/{rel}"
         try:
             r = requests.get(url, timeout=30)
             r.raise_for_status()
