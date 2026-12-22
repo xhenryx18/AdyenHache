@@ -243,7 +243,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             # 1. Agregar producto al carrito
             _d("  [Navegador] Agregando producto al carrito...")
             page.goto(product_url, wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(3000)
             
             # Eliminar cookies overlay
             try:
@@ -259,12 +259,12 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             if add_btn.count() > 0 and add_btn.first.is_visible():
                 add_btn.first.click(force=True)
                 _d("    [OK] Producto agregado al carrito")
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(3000)
             
             # 2. Ir al checkout
             _d("  [Navegador] Abriendo checkout...")
             page.goto(BASE + "/checkout", wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(5000)
             
             # Eliminar overlay
             _d("  [Navegador] Eliminando overlay de cookies...")
@@ -289,7 +289,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                 if email_input.count() > 0:
                     email_input.first.fill(profile["email"])
                     _d("    [OK] Email completado")
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
             except:
                 pass
             
@@ -343,7 +343,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                 if gdpr_label.count() > 0:
                     gdpr_label.first.click(force=True)
                     _d("    [OK] Checkbox GDPR marcado")
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
             except:
                 pass
             
@@ -359,14 +359,14 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                 if continue_btn.count() > 0 and continue_btn.first.is_visible():
                     continue_btn.first.click(force=True)
                     _d("    [OK] Click en 'Continue to Payment'")
-                    page.wait_for_timeout(3000)
+                    page.wait_for_timeout(8000)
             except:
                 pass
             
             # 7. Payment form
             _d("  [Navegador] Completando payment...")
             try:
-                page.wait_for_selector('form#dwfrm_billing, [data-adyen-payment-method], input[name*="creditCard"]', timeout=12000)
+                page.wait_for_selector('form#dwfrm_billing, [data-adyen-payment-method], input[name*="creditCard"]', timeout=20000)
                 _d("    [OK] Formulario de payment cargado")
             except:
                 return {"success": False, "error": "Payment form not found", "url": page.url}
@@ -405,8 +405,8 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
             # Adyen iframes
             _d("    [DEBUG] Esperando iframes de Adyen...")
             try:
-                page.wait_for_selector('iframe[title*="Iframe for secured"], iframe[src*="adyen"]', state="attached", timeout=10000)
-                page.wait_for_timeout(1200)
+                page.wait_for_selector('iframe[title*="Iframe for secured"], iframe[src*="adyen"]', state="attached", timeout=15000)
+                page.wait_for_timeout(3000)
                 _d("    [OK] Iframes de Adyen cargados")
             except:
                 return {"success": False, "error": "Adyen iframes not loaded", "url": page.url}
@@ -447,7 +447,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             }
                         }
                     """, cc_number)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     _d("    [OK] Número de tarjeta tipeado")
                 except:
                     pass
@@ -476,7 +476,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             }
                         }
                     """, exp_formatted)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     _d("    [OK] Fecha de expiración tipeada")
                 except:
                     pass
@@ -505,14 +505,14 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             }
                         }
                     """, cc_cvv)
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(500)
                     _d("    [OK] CVV tipeado")
                 except:
                     pass
             
             # Esperar a que Adyen procese los datos
             _d("    [DEBUG] Esperando a que Adyen procese...")
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(5000)
             
             # Policy checkbox
             try:
@@ -523,7 +523,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         if not checkbox.is_checked():
                             checkbox.check(force=True)
                             _d(f"    [OK] Checkbox de política {i+1} aceptado")
-                    page.wait_for_timeout(400)
+                    page.wait_for_timeout(1000)
             except:
                 pass
             
@@ -533,7 +533,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                 if proceed_btn.count() > 0 and proceed_btn.first.is_visible():
                     proceed_btn.first.click(force=True)
                     _d("    [OK] Modal de Address Suggestions: procediendo sin cambios")
-                    page.wait_for_timeout(800)
+                    page.wait_for_timeout(2000)
             except:
                 pass
             
@@ -555,7 +555,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     _d(f"    [OK] Botón de submit encontrado y clicked: {submit_result.get('text', '')}")
                     # Esperar a que la página avance a placeOrder
                     _d("    [DEBUG] Esperando avance a placeOrder...")
-                    page.wait_for_timeout(2500)
+                    page.wait_for_timeout(5000)
                     # Verificar si hay errores antes de continuar
                     error_check = page.evaluate("""
                         () => {
@@ -593,7 +593,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             proceed_btn.first.click(force=True)
                             _d(f"    [OK] Address Suggestions manejado (modal)")
                             address_handled = True
-                            page.wait_for_timeout(800)
+                            page.wait_for_timeout(2000)
                 except:
                     pass
                 
@@ -604,7 +604,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                         if proceed_btn.count() > 0 and proceed_btn.first.is_visible():
                             proceed_btn.first.click(force=True)
                             _d(f"    [OK] Address Suggestions manejado (botón)")
-                            page.wait_for_timeout(800)
+                            page.wait_for_timeout(2000)
                     except:
                         pass
                 
@@ -617,7 +617,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                             if checkbox.is_visible() and not checkbox.is_checked():
                                 checkbox.check(force=True)
                                 _d(f"    [OK] Policy checkbox {i+1} marcado")
-                        page.wait_for_timeout(400)
+                        page.wait_for_timeout(1000)
                 except:
                     pass
                 
@@ -637,7 +637,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     if place_order_result.get('found'):
                         if attempt > 0:
                             _d(f"    [OK] Retry Place Order {attempt}/3: {place_order_result.get('text', '')}")
-                        page.wait_for_timeout(2500)
+                        page.wait_for_timeout(5000)
                     else:
                         _d(f"    [ERROR] No se encontró Place Order button")
                         break
@@ -645,7 +645,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
                     pass
             
             # Esperar respuesta final
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(5000)
             
             # Verificar éxito
             if 'order-confirmation' in page.url or 'orderConfirm' in page.url:
