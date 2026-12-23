@@ -120,7 +120,7 @@ def _guardar_pool_cache(cuentas):
 
 def _cargar_pool_cache():
     try:
-        with open(POOL_CACHE, encoding="utf-8") as f:
+        with open(POOL_CACHE, encoding="utf-8-sig") as f:
             data = json.load(f)
         return [c for c in data.get("accounts", []) if c.get("email") and c.get("password")]
     except Exception:
@@ -205,7 +205,7 @@ def cargar_cuenta_guardada():
         return False
     
     try:
-        with open(ACCOUNT_FILE, 'r', encoding='utf-8') as f:
+        with open(ACCOUNT_FILE, 'r', encoding='utf-8-sig') as f:
             data = json.load(f)
         
         _current_email = data.get('email')
@@ -1166,7 +1166,7 @@ def do_checkout_browser_full(session, cc_number, cc_exp_month, cc_exp_year, cc_c
         return {"success": False, "error": str(e)}
 
 
-def _reintentar(fn, *args, intentos=3, **kwargs):
+def _reintentar(fn, *args, intentos=5, **kwargs):
     """Reintenta una llamada ante WAF/red (JSONDecodeError, ConnectionError, Timeout)."""
     last = None
     for i in range(1, intentos + 1):
@@ -1177,7 +1177,7 @@ def _reintentar(fn, *args, intentos=3, **kwargs):
                 requests.exceptions.Timeout) as e:
             last = e
             print(f"  [WARN] Reintentando ({i}/{intentos}): {type(e).__name__}: {str(e)[:80]}")
-            time.sleep(2 + i * 2)
+            time.sleep(2 + i * 3)
     raise last
 
 
