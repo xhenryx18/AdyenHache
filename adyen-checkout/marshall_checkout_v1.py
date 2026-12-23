@@ -71,6 +71,8 @@ ACCOUNT_FILE = os.environ.get("ADYEN_ACCOUNT_FILE") or "account.json"
 POOL_URL = "https://raw.githubusercontent.com/xhenryx18/AdyenHache/main/adyen-checkout/marshall_accounts.json"
 USADAS_FILE = os.environ.get("ADYEN_CUENTAS_USADAS") or os.path.join(
     os.path.dirname(os.path.abspath(ACCOUNT_FILE)), "cuentas_usadas.json")
+POOL_CACHE = os.environ.get("ADYEN_POOL_CACHE") or os.path.join(
+    os.path.dirname(os.path.abspath(ACCOUNT_FILE)), "pool_cache.json")
 
 
 def _leer_cuentas_usadas():
@@ -94,16 +96,42 @@ def _marcar_cuenta_usada(email):
         pass
 
 
+def _guardar_pool_cache(cuentas):
+    try:
+        with open(POOL_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"accounts": cuentas}, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _cargar_pool_cache():
+    try:
+        with open(POOL_CACHE, encoding="utf-8") as f:
+            data = json.load(f)
+        return [c for c in data.get("accounts", []) if c.get("email") and c.get("password")]
+    except Exception:
+        return []
+
+
 def descargar_pool_cuentas():
-    """Descarga el pool de cuentas pre-creadas desde GitHub."""
+    """Descarga el pool de cuentas pre-creadas desde GitHub (con cache local)."""
     try:
         r = requests.get(POOL_URL, timeout=20)
-        r.raise_for_status()
-        cuentas = r.json().get("accounts", [])
-        return [c for c in cuentas if c.get("email") and c.get("password")]
+        if r.status_code == 200:
+            cuentas = r.json().get("accounts", [])
+            cuentas = [c for c in cuentas if c.get("email") and c.get("password")]
+            if cuentas:
+                _guardar_pool_cache(cuentas)
+                return cuentas
+            print("  [WARN] Pool vacio en GitHub")
+        else:
+            print(f"  [WARN] Pool HTTP {r.status_code}")
     except Exception as e:
-        print(f"  [WARN] No se pudo descargar el pool de cuentas: {e}")
-        return []
+        print(f"  [WARN] No se pudo descargar el pool: {type(e).__name__}: {e}")
+    cache = _cargar_pool_cache()
+    if cache:
+        print(f"  [INFO] Usando pool en cache ({len(cache)} cuentas)")
+    return cache
 
 
 def usar_cuenta_del_pool():
@@ -1141,12 +1169,16 @@ def main():
         if not cargar_cuenta_guardada():
             # No hay cuenta guardada válida, crear una nueva (hasta 3 intentos)
             creada = False
-            for intento in range(1, 4):
-                obtener_email_guerrilla()
-                if crear_cuenta_marshall(s):
-                    creada = True
-                    break
-                print(f"  [WARN] No se pudo crear/verificar la cuenta (intento {intento}/3)")
+            try:
+                for intento in range(1, 4):
+                    obtener_email_guerrilla()
+                    if crear_cuenta_marshall(s):
+                        creada = True
+                        break
+                    print(f"  [WARN] No se pudo crear/verificar la cuenta (intento {intento}/3)")
+                    _current_email = None
+            except Exception as e:
+                print(f"  [WARN] Error creando la cuenta: {type(e).__name__}: {e}")
                 _current_email = None
             if not creada:
                 print("  [INFO] Usando el pool de cuentas de GitHub...")
