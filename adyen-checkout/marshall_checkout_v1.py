@@ -466,17 +466,21 @@ def do_auth(s):
                       "channel_id": CHANNEL_ID, "code_challenge": c1},
               allow_redirects=False)
     code1 = extract_code(r)
-    if not code1: return None, None
+    if not code1:
+        print(f"  [WARN] authorize sin code: status={r.status_code} loc={r.headers.get('Location','')[:120]} body={r.text[:120]!r}")
+        return None, None
 
     r = s.post(f"{PROXY}/shopper/auth/v1/organizations/{ORG_ID}/oauth2/token",
                data={"client_id": CLIENT_ID, "channel_id": CHANNEL_ID, "code": code1,
                      "code_verifier": v1, "grant_type": "authorization_code_pkce",
                      "redirect_uri": REDIRECT_URI, "dnt": "true"},
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
-    if r.status_code != 200: return None, None
+    if r.status_code != 200:
+        print(f"  [WARN] token1 status={r.status_code} body={r.text[:150]!r}")
+        return None, None
     usid = (_json_or_none(r) or {}).get("usid", "")
     if not usid:
-        raise RuntimeError("Login sin usid (respuesta no JSON o rechazada)")
+        raise RuntimeError(f"Login sin usid: status={r.status_code} body={r.text[:150]!r}")
 
     v2, c2 = pkce()
     creds = base64.b64encode(f"{_current_email}:{_current_password}".encode()).decode()
@@ -488,8 +492,8 @@ def do_auth(s):
                         "sfdc_user_agent": "pwa-kit-react-sdk@3.18.1 commerce-sdk-react@5.2.1"},
                allow_redirects=False)
     code2 = extract_code(r)
-    if not code2: 
-        print(f"  [WARN] Login fallido, la cuenta puede no existir")
+    if not code2:
+        print(f"  [WARN] Login fallido (cuenta invalida o bloqueada): status={r.status_code} loc={r.headers.get('Location','')[:120]} body={r.text[:150]!r}")
         return None, None
 
     r = s.post(f"{PROXY}/shopper/auth/v1/organizations/{ORG_ID}/oauth2/token",
@@ -498,7 +502,9 @@ def do_auth(s):
                      "organizationId": ORG_ID, "redirect_uri": REDIRECT_URI,
                      "usid": usid, "dnt": "true"},
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
-    if r.status_code != 200: return None, None
+    if r.status_code != 200:
+        print(f"  [WARN] token2 status={r.status_code} body={r.text[:150]!r}")
+        return None, None
 
     t = _json_or_none(r) or {}
     if not t.get("access_token"):
