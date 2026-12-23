@@ -12,6 +12,12 @@ import requests
 import random
 import string
 
+try:
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+except Exception:
+    pass
+
 # --- Colores de consola (Windows/PowerShell) ---
 try:
     import colorama
