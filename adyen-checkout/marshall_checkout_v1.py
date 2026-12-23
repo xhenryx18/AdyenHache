@@ -302,10 +302,11 @@ def crear_cuenta_marshall(s=None):
     }
     
     try:
+        h = {"Accept-Encoding": "identity", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
         if s is not None:
-            r = s.post(reg_url, data=data, timeout=20)
+            r = s.post(reg_url, data=data, timeout=20, headers=h)
         else:
-            r = requests.post(reg_url, data=data, timeout=20)
+            r = requests.post(reg_url, data=data, timeout=20, headers=h)
         txt = r.text.replace(" ", "")
         ok = r.status_code == 200 and '"success":true' in txt
         print(f"  [INFO] Registro: status={r.status_code} body={r.text[:120].replace(chr(10),' ')}")
@@ -389,7 +390,7 @@ def crear_cuenta_marshall(s=None):
         'token': token
     }
     
-    r5 = requests.post(save_url, data=save_data, timeout=20, headers={'User-Agent': 'Mozilla/5.0'})
+    r5 = requests.post(save_url, data=save_data, timeout=20, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity'})
     
     if r5.status_code == 200 and '"success":true' in r5.text.replace(" ", ""):
         print(f"  [OK] Password configurado correctamente")
@@ -1212,7 +1213,7 @@ def main():
     # Sesion HTTP (con proxy si corresponde) ANTES de crear la cuenta
     s = requests.Session()
     s.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                      "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "gzip, deflate, br"})
+                      "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "identity"})
     s.cookies.set("locale_path", "/us/en", domain=".marshall.com")
 
     px = _proxy_env()
