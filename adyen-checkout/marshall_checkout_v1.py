@@ -467,8 +467,7 @@ def do_auth(s):
               allow_redirects=False)
     code1 = extract_code(r)
     if not code1:
-        print(f"  [WARN] authorize sin code: status={r.status_code} loc={r.headers.get('Location','')[:120]} body={r.text[:120]!r}")
-        return None, None
+        raise RuntimeError(f"authorize sin code: status={r.status_code} body={r.text[:120]!r}")
 
     r = s.post(f"{PROXY}/shopper/auth/v1/organizations/{ORG_ID}/oauth2/token",
                data={"client_id": CLIENT_ID, "channel_id": CHANNEL_ID, "code": code1,
@@ -476,8 +475,7 @@ def do_auth(s):
                      "redirect_uri": REDIRECT_URI, "dnt": "true"},
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
     if r.status_code != 200:
-        print(f"  [WARN] token1 status={r.status_code} body={r.text[:150]!r}")
-        return None, None
+        raise RuntimeError(f"token1 status={r.status_code} body={r.text[:150]!r}")
     usid = (_json_or_none(r) or {}).get("usid", "")
     if not usid:
         raise RuntimeError(f"Login sin usid: status={r.status_code} body={r.text[:150]!r}")
@@ -493,8 +491,7 @@ def do_auth(s):
                allow_redirects=False)
     code2 = extract_code(r)
     if not code2:
-        print(f"  [WARN] Login fallido (cuenta invalida o bloqueada): status={r.status_code} loc={r.headers.get('Location','')[:120]} body={r.text[:150]!r}")
-        return None, None
+        raise RuntimeError(f"login sin code (cuenta invalida o bloqueada): status={r.status_code} body={r.text[:150]!r}")
 
     r = s.post(f"{PROXY}/shopper/auth/v1/organizations/{ORG_ID}/oauth2/token",
                data={"client_id": CLIENT_ID, "channel_id": CHANNEL_ID, "code": code2,
@@ -503,8 +500,7 @@ def do_auth(s):
                      "usid": usid, "dnt": "true"},
                headers={"Content-Type": "application/x-www-form-urlencoded", "Origin": BASE})
     if r.status_code != 200:
-        print(f"  [WARN] token2 status={r.status_code} body={r.text[:150]!r}")
-        return None, None
+        raise RuntimeError(f"token2 status={r.status_code} body={r.text[:150]!r}")
 
     t = _json_or_none(r) or {}
     if not t.get("access_token"):
