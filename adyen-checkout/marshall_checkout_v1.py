@@ -68,6 +68,63 @@ ADYEN_KEY = "live_DDX7XMXVMRD65PRNG3JO6HBCMQK2YT2J"
 GUERRILLA_DOMAINS = ["guerrillamail.com", "guerrillamailblock.com", "grr.la"]
 MAX_VERIFICATIONS_PER_ACCOUNT = 10
 ACCOUNT_FILE = os.environ.get("ADYEN_ACCOUNT_FILE") or "account.json"
+POOL_URL = "https://raw.githubusercontent.com/xhenryx18/AdyenHache/main/adyen-checkout/marshall_accounts.json"
+USADAS_FILE = os.environ.get("ADYEN_CUENTAS_USADAS") or os.path.join(
+    os.path.dirname(os.path.abspath(ACCOUNT_FILE)), "cuentas_usadas.json")
+
+
+def _leer_cuentas_usadas():
+    try:
+        with open(USADAS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return set(data if isinstance(data, list) else [])
+    except Exception:
+        return set()
+
+
+def _marcar_cuenta_usada(email):
+    if not email:
+        return
+    usadas = _leer_cuentas_usadas()
+    usadas.add(email)
+    try:
+        with open(USADAS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(usadas), f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def descargar_pool_cuentas():
+    """Descarga el pool de cuentas pre-creadas desde GitHub."""
+    try:
+        r = requests.get(POOL_URL, timeout=20)
+        r.raise_for_status()
+        cuentas = r.json().get("accounts", [])
+        return [c for c in cuentas if c.get("email") and c.get("password")]
+    except Exception as e:
+        print(f"  [WARN] No se pudo descargar el pool de cuentas: {e}")
+        return []
+
+
+def usar_cuenta_del_pool():
+    """Activa una cuenta del pool de GitHub que no este agotada."""
+    global _current_email, _current_password, _verification_count
+    pool = descargar_pool_cuentas()
+    if not pool:
+        return False
+    usadas = _leer_cuentas_usadas()
+    for c in pool:
+        email = c["email"]
+        if email in usadas:
+            continue
+        _current_email = email
+        _current_password = c["password"]
+        _verification_count = 0
+        guardar_cuenta()
+        print(f"  [OK] Cuenta del pool activada: {email}")
+        return True
+    print("  [WARN] No quedan cuentas disponibles en el pool")
+    return False
 
 # Variables globales
 _current_email = None
@@ -84,9 +141,14 @@ ADDR = {
 
 
 def generar_password():
-    """Genera una password aleatoria segura."""
+    """Genera una password aleatoria segura (con mayus, minus, numero y simbolo)."""
     chars = string.ascii_letters + string.digits + "!@#$%^&*"
-    return ''.join(random.choice(chars) for _ in range(12))
+    simbolos = "!@#$%^&*"
+    while True:
+        pwd = ''.join(random.choice(chars) for _ in range(14))
+        if (any(c.islower() for c in pwd) and any(c.isupper() for c in pwd)
+                and any(c.isdigit() for c in pwd) and any(c in simbolos for c in pwd)):
+            return pwd
 
 
 def cargar_cuenta_guardada():
@@ -285,9 +347,10 @@ def verificar_rotacion_cuenta():
     guardar_cuenta()  # Actualizar contador en archivo
     
     if _verification_count >= MAX_VERIFICATIONS_PER_ACCOUNT:
-        print(f"  [INFO] Límite alcanzado, generando nueva cuenta...")
-        obtener_email_guerrilla()
-        crear_cuenta_marshall()
+        print(f"  [INFO] Límite alcanzado; esta cuenta queda marcada como usada")
+        _marcar_cuenta_usada(_current_email)
+        _current_email = None
+        _current_password = None
 
 
 # Extensión Chrome "Dot Bypasser" (bypass CVV) - carpeta local
@@ -1077,15 +1140,19 @@ def main():
     if not _current_email:
         if not cargar_cuenta_guardada():
             # No hay cuenta guardada válida, crear una nueva (hasta 3 intentos)
+            creada = False
             for intento in range(1, 4):
                 obtener_email_guerrilla()
                 if crear_cuenta_marshall(s):
+                    creada = True
                     break
                 print(f"  [WARN] No se pudo crear/verificar la cuenta (intento {intento}/3)")
                 _current_email = None
-            else:
-                print("  [ERROR] No se pudo crear/verificar la cuenta de Marshall")
-                return
+            if not creada:
+                print("  [INFO] Usando el pool de cuentas de GitHub...")
+                if not usar_cuenta_del_pool():
+                    print("  [ERROR] No se pudo crear/verificar la cuenta de Marshall")
+                    return
     
     print(f"  Email: {_current_email}")
 
